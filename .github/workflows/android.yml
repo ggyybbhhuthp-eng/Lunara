@@ -33,7 +33,7 @@ jobs:
       - name: Create Android platform files
         run: flutter create . --platforms=android
 
-      - name: Install packages
+      - name: Install dependencies
         run: flutter pub get
 
       - name: Build release APK
