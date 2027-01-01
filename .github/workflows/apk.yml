@@ -40,6 +40,26 @@ jobs:
         run: |
           sed -i 's/android:label="[^"]*"/android:label="Lunara"/' android/app/src/main/AndroidManifest.xml
 
+      - name: Enable desugaring and notification receivers
+        run: |
+          cat >> android/app/build.gradle.kts <<'EOF'
+
+          android {
+              compileOptions {
+                  isCoreLibraryDesugaringEnabled = true
+              }
+          }
+
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          EOF
+
+          M=android/app/src/main/AndroidManifest.xml
+          P=com.dexterous.flutterlocalnotifications
+          sed -i "s#<application#<uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <application#" $M
+          sed -i "s#</application>#    <receiver android:exported=\"false\" android:name=\"$P.ScheduledNotificationReceiver\"/>\n        <receiver android:exported=\"false\" android:name=\"$P.ScheduledNotificationBootReceiver\">\n            <intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/></intent-filter>\n        </receiver>\n    </application>#" $M
+
       - name: Disable release lint checks
         run: |
           cat >> android/build.gradle.kts <<'EOF'
