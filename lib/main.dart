@@ -387,7 +387,37 @@ class _HomeScreenState extends State<HomeScreen> {
     symptomPanel('Ruh hâli', ['Sakin','Mutlu','Endişeli','Dalgın','Kafası karışık','Üzgün','Öfkeli','Uykulu'], -1, (_) {}, null, selected: mood, onSelect: (s) => setState(() => mood = s)),
     Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Belirtiler', style: TextStyle(color: Color(0xFF393044), fontWeight: FontWeight.w700, fontSize: 12)), const SizedBox(height: 10),
-      Wrap(spacing: 7, runSpacing: 8, children: ['Her şey yolunda','Kramp','Baş ağrısı','Şişkinlik','Yorgunluk','Akne'].map((s) => ChoiceChip(label: Text(s, style: const TextStyle(fontSize: 9)), selected: symptoms.contains(s), selectedColor: const Color(0xFFE9D8F8), backgroundColor: const Color(0xFFFFF9FC), onSelected: (v) => setState(() { if (v) { symptoms.add(s); } else { symptoms.remove(s); } })).toList()),
+      Wrap(
+  spacing: 7,
+  runSpacing: 8,
+  children: [
+    'Her şey yolunda',
+    'Kramp',
+    'Baş ağrısı',
+    'Şişkinlik',
+    'Yorgunluk',
+    'Akne',
+  ].map((s) {
+    return ChoiceChip(
+      label: Text(
+        s,
+        style: const TextStyle(fontSize: 9),
+      ),
+      selected: symptoms.contains(s),
+      selectedColor: const Color(0xFFE9D8F8),
+      backgroundColor: const Color(0xFFFFF9FC),
+      onSelected: (v) {
+        setState(() {
+          if (v) {
+            symptoms.add(s);
+          } else {
+            symptoms.remove(s);
+          }
+        });
+      },
+    );
+  }).toList(),
+),
       const SizedBox(height: 14),
       Center(child: SizedBox(width: 170, height: 170, child: Stack(alignment: Alignment.center, children: [
         Container(width: 145, height: 145, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFF0E6F2), width: 15))),
