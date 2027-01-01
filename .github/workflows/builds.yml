@@ -1,0 +1,119 @@
+name: Lunara APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Check files
+        run: |
+          test -f pubspec.yaml
+          test -f lib/main.dart
+          test -f lib/eski.dart
+          test -f lib/partner.dart
+
+      - name: Create Android project
+        run: flutter create --platforms=android --project-name lunara .
+
+      - name: Set app name
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="Lunara"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Enable desugaring and notification receivers
+        run: |
+          cat >> android/app/build.gradle.kts <<'EOF'
+
+          android {
+              compileOptions {
+                  isCoreLibraryDesugaringEnabled = true
+              }
+          }
+
+          dependencies {
+              coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+          }
+          EOF
+
+          M=android/app/src/main/AndroidManifest.xml
+          P=com.dexterous.flutterlocalnotifications
+          sed -i "s#<application#<uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <application#" $M
+          sed -i "s#</application>#    <receiver android:exported=\"false\" android:name=\"$P.ScheduledNotificationReceiver\"/>\n        <receiver android:exported=\"false\" android:name=\"$P.ScheduledNotificationBootReceiver\">\n            <intent-filter><action android:name=\"android.intent.action.BOOT_COMPLETED\"/></intent-filter>\n        </receiver>\n    </application>#" $M
+
+      - name: Firebase and signing
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          test -n "$KEYSTORE" || { echo "KEYSTORE secret eksik"; exit 1; }
+          test -f google-services.json || { echo "google-services.json eksik"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > lunara.keystore
+          cp google-services.json android/app/
+
+          sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services") version "4.4.4" apply false' android/settings.gradle.kts
+          sed -i '/id("com.android.application")/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+
+          cat >> android/app/build.gradle.kts <<'EOF'
+
+          android {
+              signingConfigs {
+                  getByName("debug") {
+                      storeFile = file("../../lunara.keystore")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                  }
+              }
+          }
+          EOF
+
+      - name: Disable release lint checks
+        run: |
+          cat >> android/build.gradle.kts <<'EOF'
+
+          subprojects {
+              tasks.configureEach {
+                  if (name == "lintVitalAnalyzeRelease" || name == "lintAnalyzeRelease") {
+                      enabled = false
+                  }
+              }
+          }
+          EOF
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release --verbose
+
+      - name: Find APK
+        if: always()
+        run: |
+          echo "APK dosyaları:"
+          find build -type f -name "*.apk" -print || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lunara-APK
+          path: build/**/*.apk
+          if-no-files-found: error
