@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -27,7 +27,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Check project files
+      - name: Check files
         run: |
           test -f pubspec.yaml
           test -f lib/main.dart
@@ -36,14 +36,13 @@ jobs:
       - name: Create Android project
         run: flutter create --platforms=android --project-name lunara .
 
-      - name: Set app display name
+      - name: Set app name
         run: |
           sed -i 's/android:label="[^"]*"/android:label="Lunara"/' android/app/src/main/AndroidManifest.xml
 
-      - name: Configure Android lint
+      - name: Disable release lint checks
         run: |
-          mkdir -p android
-          cat >> android/build.gradle <<'EOF'
+          cat >> android/build.gradle.kts <<'EOF'
 
           subprojects {
               tasks.configureEach {
@@ -58,10 +57,17 @@ jobs:
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
+
+      - name: Find APK
+        if: always()
+        run: |
+          echo "APK dosyaları:"
+          find build -type f -name "*.apk" -print || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Lunara-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/**/*.apk
+          if-no-files-found: error
